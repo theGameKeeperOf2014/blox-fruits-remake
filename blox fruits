@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procedural 2D Landscape - Leyu Edition</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #a5d8ff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        canvas {
+            display: block;
+        }
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 12px 18px;
+            border-radius: 10px;
+            pointer-events: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border: 1px solid rgba(0,0,0,0.05);
+            z-index: 10;
+        }
+        #weapon-menu {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 12px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border: 1px solid rgba(0,0,0,0.05);
+            z-index: 10;
+            min-width: 140px;
+        }
+        #weapon-menu h2 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #333;
+            text-align: center;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 4px;
+        }
+        #weapon-skills {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .menu-btn {
+            background: #fca311;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            text-align: left;
+            font-size: 11px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .menu-btn:hover:not(:disabled) {
+            background: #e5940e;
+        }
+        .menu-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+        .key-hint {
+            opacity: 0.7;
+            font-size: 11px;
+        }
+        .cooldown-text {
+            font-size: 10px;
+            font-weight: normal;
+            margin-left: 5px;
+            color: #444;
+        }
+        #dialogue-box, #ziolez-dialogue {
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 25px 40px;
+            border-radius: 15px;
+            border: 2px solid #fca311;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            font-size: 18px;
+            text-align: center;
+            max-width: 80%;
+            z-index: 100;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .dialogue-buttons {
+            display: flex;
+            gap: 20px;
+        }
+        .choice-btn {
+            background: transparent;
+            border: 2px solid white;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+        .choice-btn:hover {
+            border-color: #fca311;
+            color: #fca311;
+            transform: translateY(-2px);
+        }
+        #bottom-left-hud {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10;
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .stat-line {
+            font-size: 14px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px black;
+        }
+        .text-money { color: #4ade80; }
+        .text-level { color: #a855f7; }
+        
+        .hud-bar-wrapper { margin-top: 6px; }
+        .hud-bar-label { font-size: 12px; font-weight: bold; margin-bottom: 2px; text-shadow: 1px 1px 2px black; }
+        .hud-bar-container {
+            width: 160px;
+            border: 1.5px solid #000;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 1px 1px 4px rgba(0,0,0,0.5);
+        }
+        .hud-bar-fill {
+            height: 100%;
+            transition: width 0.1s linear;
+        }
+        .hud-bar-text {
+            position: absolute;
+            top: -1px; left: 0; width: 100%;
+            text-align: center;
+            font-size: 11px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 1px 1px 1px black, -1px -1px 1px black, 1px -1px 1px black, -1px 1px 1px black;
+            pointer-events: none;
+        }
+
+        #quest-tracker {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 12px 15px;
+            border-radius: 8px;
+            border-left: 4px solid #fca311;
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .quest-header {
+            font-size: 14px;
+            font-weight: bold;
+            color: #fca311;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .quest-objective {
+            font-size: 13px;
+        }
+        .quest-progress {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        #save-notification {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #4ade80;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            display: none;
+            z-index: 100;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        #inventory-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .inv-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(0,0,0,0.7);
+            border: 2px solid #555;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .inv-slot.active { border-color: #fca311; box-shadow: 0 0 10px #fca311; background: rgba(252, 163, 17, 0.2); }
+        .inv-key { position: absolute; top: 4px; left: 6px; font-size: 10px; color: #ccc; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="save-notification">Game Saved!</div>
+
+<div id="ui">
+    <strong>Leyu's Engine v4.5</strong><br>
+    A/D/Arrows: Move | Up/Space: Jump | K: Attack | Z/X/C/V: Skills
+</div>
+
+<div id="dialogue-box">
+    <div id="dialogue-text">"If you beat up those pirates, I'll give you 20 bucks."</div>
+    <div class="dialogue-buttons">
+        <button class="choice-btn" onclick="acceptQuest()">Sure!</button>
+        <button class="choice-btn" onclick="closeDialogue()">No thanks</button>
+    </div>
+</div>
+
+<div id="ziolez-dialogue" style="display: none;">
+    <div id="ziolez-text">"Would you like to spin?"</div>
+    <div class="dialogue-buttons" id="ziolez-buttons">
+        <button class="choice-btn" onclick="confirmZiolezSpin()">Yes</button>
+        <button class="choice-btn" onclick="closeZiolez()">No</button>
+    </div>
+</div>
+
+<div id="bottom-left-hud">
+    <div id="player-stats">
+        <div class="stat-line text-money">Money: $<span id="money-count">0</span></div>
+        <div class="stat-line text-level">Player Level: <span id="level-count">0</span> (<span id="exp-count">0/200</span> EXP)</div>
+        
+        <div class="hud-bar-wrapper">
+            <div class="hud-bar-label" style="color: #4ade80;">Health</div>
+            <div class="hud-bar-container" style="background: #ef4444; height: 16px;">
+                <div id="hud-health-fill" class="hud-bar-fill" style="background: #4ade80; width: 100%;"></div>
+                <div class="hud-bar-text"><span id="health-count">50</span> / <span id="max-health-count">50</span></div>
+            </div>
+        </div>
+
+        <div class="hud-bar-wrapper">
+            <div class="hud-bar-label" style="color: #3b82f6;">Energy</div>
+            <div class="hud-bar-container" style="background: #1e3a8a; height: 12px;">
+                <div id="hud-energy-fill" class="hud-bar-fill" style="background: #3b82f6; width: 100%;"></div>
+                <div class="hud-bar-text"><span id="energy-count">100</span> / <span id="max-energy-count">100</span></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="quest-tracker" style="margin-top: 10px;">
+        <div class="quest-header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            Active Quest
+        </div>
+        <div class="quest-objective">Go beat up 5 pirats</div>
+        <div class="quest-progress" id="quest-count">pirats defeted 0/5</div>
+    </div>
+</div>
+
+<div id="weapon-menu">
+    <h2 id="weapon-title">Basic Katana</h2>
+    <div id="weapon-skills">
+        <button class="menu-btn" id="btn-spin" onclick="triggerSpin()">
+            Spinning Strike <span id="spin-cd" class="cooldown-text"></span><span class="key-hint">[Z]</span>
+        </button>
+        <button class="menu-btn" id="btn-lunge" onclick="triggerLunge()">
+            Phantom Lunge <span id="lunge-cd" class="cooldown-text"></span><span class="key-hint">[X]</span>
+        </button>
+    </div>
+</div>
+
+<div id="inventory-bar">
+    <div class="inv-slot active" id="slot-1" onclick="setActiveSlot(0)">
+        <span class="inv-key">1</span><span id="slot-1-name" style="margin-top: 8px; text-align: center;">Katana</span>
+    </div>
+    <div class="inv-slot" id="slot-2" onclick="setActiveSlot(1)">
+        <span class="inv-key">2</span><span id="slot-2-name" style="margin-top: 8px; text-align: center;">Empty</span>
+    </div>
+    <div class="inv-slot" id="slot-3" onclick="setActiveSlot(2)">
+        <span class="inv-key">3</span><span id="slot-3-name" style="margin-top: 8px; text-align: center;">Empty</span>
+    </div>
+    <div class="inv-slot" id="slot-4" onclick="setActiveSlot(3)">
+        <span class="inv-key">4</span><span id="slot-4-name" style="margin-top: 8px; text-align: center;">Empty</span>
+    </div>
+    <div class="inv-slot" id="slot-5" onclick="setActiveSlot(4)">
+        <span class="inv-key">5</span><span id="slot-5-name" style="margin-top: 8px; text-align: center;">Empty</span>
+    </div>
+    <div class="inv-slot" id="slot-6" onclick="setActiveSlot(5)">
+        <span class="inv-key">6</span><span id="slot-6-name" style="margin-top: 8px; text-align: center;">Empty</span>
+    </div>
+    <div class="inv-slot" id="slot-7" onclick="setActiveSlot(6)">
+        <span class="inv-key">7</span><span id="slot-7-name" style="margin-top: 8px; text-align: center;">Empty</span>
+    </div>
+    <div class="inv-slot" id="slot-8" onclick="setActiveSlot(7)">
+        <span class="inv-key">8</span><span id="slot-8-name" style="margin-top: 8px; text-align: center;">Empty</span>
+    </div>
+    <div class="inv-slot" id="slot-9" onclick="setActiveSlot(8)">
+        <span class="inv-key">9</span><span id="slot-9-name" style="margin-top: 8px; text-align: center;">Empty</span>
+    </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    
+    if (firebaseConfig) {
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        let currentUser = null;
+
+        const initAuth = async () => {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            currentUser = user;
+            if (user && window.loadGameState) {
+                const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'saves', 'gameSave');
+                try {
+                    const snap = await getDoc(docRef);
+                    if (snap.exists()) {
+                        window.loadGameState(snap.data());
+                    }
+                } catch(e) { console.error("Error loading save:", e); }
+            }
+        });
+
+        initAuth();
+
+        window.saveGameStateToCloud = async (stateData) => {
+            if (!currentUser) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'saves', 'gameSave');
+                await setDoc(docRef, stateData);
+            } catch(e) { console.error("Error saving:", e); }
+        };
+    }
+</script>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const CONFIG = {
+    playerSpeed: 6,
+    playerSize: 40,
+    groundY: 0.65, 
+    gravity: 0.8,
+    jumpForce: 14,
+    jumpCost: 25,
+    maxEnergy: 100,
+    energyRegen: 0.3,
+    attackDuration: 15,
+    spinDuration: 25,
+    lungeDuration: 12,
+    dashForce: 12,
+    lungeForce: 20,
+    spinCooldown: 300, 
+    lungeCooldown: 300,
+    interactionRange: 120, 
+    pirateZoneX: 800,
+    pirateZoneWidth: 2000, 
+    pirateSpeed: 2.2,
+    pirateDetectionRange: 350, 
+    pirateAttackRange: 55,
+    damagePerHit: 10,
+    stunDuration: 30, 
+    maxHealth: 50,
+    respawnDelay: 90,
+    pirateRespawnTime: 300, 
+    spinRewards: ['kilo', 'fire'], 
+    fruitSpawnInterval: 600, // 10 seconds at 60fps
+    colors: {
+        sky: '#a5d8ff',
+        ground: '#3a5a40',
+        backdropGround: '#2a3f31',
+        player: '#fca311',
+        npc: '#5a189a',
+        pirate: '#d90429',
+        pirateZone: '#fefae0',
+        questMarker: '#ff0000',
+        bladeSteel: '#e9ecef',
+        bladeShadow: '#adb5bd',
+        tsuba: '#212529',
+        tsuka: '#b00000',
+        lungeTrail: 'rgba(252, 163, 17, 0.4)',
+        healthBar: '#4ade80',
+        healthBg: '#ef4444',
+        energyBar: '#3b82f6',
+        energyBg: '#1e3a8a',
+        deathParticle: '#3a86ff',
+        kiloFruit: '#8B4513', 
+        kiloShockwave: 'rgba(139, 69, 19, 0.5)',
+        fireFruit: '#ff4500', 
+        fireEffect: 'rgba(255, 69, 0, 0.7)'
+    }
+};
+
+const state = {
+    player: {
+        x: 0,
+        y: 0,
+        size: CONFIG.playerSize,
+        facing: 1,
+        vy: 0,
+        isGrounded: false,
+        jumpInitiated: false,
+        health: CONFIG.maxHealth,
+        energy: CONFIG.maxEnergy,
+        invincibleTimer: 0,
+        isAttacking: false,
+        attackFrame: 0,
+        isSpinning: false,
+        spinFrame: 0,
+        spinCooldownTimer: 0,
+        isLunging: false,
+        lungeFrame: 0,
+        lungeCooldownTimer: 0,
+        isDead: false,
+        respawnTimer: 0,
+        money: 0,
+        level: 0,
+        exp: 0,
+        maxExp: 200
+    },
+    inventory: ['katana', null, null, null, null, null, null, null, null],
+    activeSlot: 0,
+    fruits: [],
+    kiloCooldowns: { z: 0, x: 0, c: 0, v: 0, f: 0 },
+    kiloEffects: [],
+    fireCooldowns: { z: 0, x: 0, c: 0, v: 0 },
+    fireEffects: [],
+    fireProjectiles: [],
+    npc: {
+        x: 200, 
+        size: 40,
+        isNearPlayer: false,
+        isDialogActive: false
+    },
+    ziolez: {
+        x: -200,
+        size: 40,
+        isNearPlayer: false,
+        isDialogActive: false
+    },
+    quest: {
+        active: false,
+        defeatedCount: 0,
+        target: 5
+    },
+    pirates: [],
+    projectiles: [],
+    deathParticles: [],
+    camera: { x: 0, y: 0 },
+    mouse: { x: 0, y: 0 },
+    viewport: { w: window.innerWidth, h: window.innerHeight },
+    frameCount: 0,
+    keys: {}
+};
+
+window.loadGameState = function(data) {
+    state.player.money = data.money || 0;
+    state.player.level = data.level || 0;
+    state.player.exp = data.exp || 0;
+    state.player.maxExp = data.maxExp || 200;
+    state.quest.active = data.questActive || false;
+    state.quest.defeatedCount = data.questDefeated || 0;
+    state.player.energy = CONFIG.maxEnergy; 
+    
+    updateStatsUI();
+    if (state.quest.active) {
+        document.getElementById('quest-tracker').style.display = 'flex';
+        updateQuestUI();
+    }
+};
+
+function triggerAutoSave() {
+    if (window.saveGameStateToCloud) {
+        const saveData = {
+            money: state.player.money,
+            level: state.player.level,
+            exp: state.player.exp,
+            maxExp: state.player.maxExp,
+            questActive: state.quest.active,
+            questDefeated: state.quest.defeatedCount
+        };
+        window.saveGameStateToCloud(saveData);
+        
+        const notif = document.getElementById('save-notification');
+        if (notif) {
+            notif.style.display = 'block';
+            setTimeout(() => notif.style.display = 'none', 2000);
+        }
+    }
+}
+
+function spawnPirates() {
+    state.pirates = [];
+    const spacing = CONFIG.pirateZoneWidth / 6; 
+    for(let i = 0; i < 5; i++) {
+        state.pirates.push({
+            baseX: CONFIG.pirateZoneX + (spacing * (i + 1)) + (Math.random() * 100 - 50),
+            x: 0,
+            size: CONFIG.playerSize,
+            facing: -1,
+            isAttacking: false,
+            attackFrame: 0,
+            isChasing: false,
+            hasDealtDamage: false,
+            isDead: false,
+            health: 15,
+            stunTimer: 0,
+            attackCooldown: 0,
+            respawnTimer: 0
+        });
+        state.pirates[i].x = state.pirates[i].baseX;
+    }
+}
+
+function applyPirateDamage(pirate, dmg) {
+    pirate.health -= dmg;
+    pirate.stunTimer = CONFIG.stunDuration;
+    if (pirate.health <= 0) {
+        pirate.isDead = true;
+        pirate.respawnTimer = CONFIG.pirateRespawnTime;
+        createDeathParticles(pirate.x, getGroundYAt(pirate.x) - 20, CONFIG.colors.pirate);
+        if (state.quest.active) {
+            state.quest.defeatedCount++;
+            updateQuestUI();
+            if (state.quest.defeatedCount >= state.quest.target) completeQuest();
+        }
+    }
+}
+
+function createDeathParticles(x, y, color = CONFIG.colors.deathParticle) {
+    for (let i = 0; i < 25; i++) {
+        state.deathParticles.push({
+            x: x + Math.random() * CONFIG.playerSize,
+            y: y + Math.random() * CONFIG.playerSize,
+            vx: (Math.random() - 0.5) * 10,
+            vy: (Math.random() - 0.5) * 10,
+            size: Math.random() * 5 + 3,
+            life: 60 + Math.random() * 40,
+            opacity: 1,
+            color: color
+        });
+    }
+}
+
+function respawnPlayer() {
+    state.player.health = CONFIG.maxHealth;
+    state.player.x = 0;
+    state.player.isDead = false;
+    state.player.invincibleTimer = 80;
+    state.pirates.forEach(p => p.isChasing = false);
+    updateStatsUI();
+}
+
+function resize() {
+    state.viewport.w = window.innerWidth;
+    state.viewport.h = window.innerHeight;
+    canvas.width = state.viewport.w;
+    canvas.height = state.viewport.h;
+    state.player.y = (state.viewport.h * CONFIG.groundY) - state.player.size;
+}
+
+function acceptQuest() {
+    state.quest.active = true;
+    state.quest.defeatedCount = 0;
+    updateQuestUI();
+    document.getElementById('quest-tracker').style.display = 'flex';
+    closeDialogue();
+}
+
+function updateQuestUI() {
+    const el = document.getElementById('quest-count');
+    if (el) el.innerText = `pirats defeted ${state.quest.defeatedCount}/${state.quest.target}`;
+}
+
+function updateStatsUI() {
+    document.getElementById('money-count').innerText = state.player.money;
+    document.getElementById('level-count').innerText = state.player.level;
+    document.getElementById('exp-count').innerText = `${state.player.exp}/${state.player.maxExp}`;
+    
+    const hFill = document.getElementById('hud-health-fill');
+    if (hFill) {
+        document.getElementById('health-count').innerText = Math.floor(state.player.health);
+        document.getElementById('max-health-count').innerText = CONFIG.maxHealth;
+        hFill.style.width = `${(state.player.health / CONFIG.maxHealth) * 100}%`;
+    }
+    
+    const eFill = document.getElementById('hud-energy-fill');
+    if (eFill) {
+        document.getElementById('energy-count').innerText = Math.floor(state.player.energy);
+        document.getElementById('max-energy-count').innerText = CONFIG.maxEnergy;
+        eFill.style.width = `${(state.player.energy / CONFIG.maxEnergy) * 100}%`;
+    }
+}
+
+function completeQuest() {
+    state.quest.active = false;
+    document.getElementById('quest-tracker').style.display = 'none';
+    
+    state.player.money += 20;
+    state.player.exp += 100;
+    
+    while (state.player.exp >= state.player.maxExp) {
+        state.player.exp -= state.player.maxExp;
+        state.player.level++;
+        state.player.maxExp += 200;
+    }
+    
+    updateStatsUI();
+    document.getElementById('dialogue-text').innerText = `"Thanks for beating those pirates! Here's your $20."`;
+    triggerAutoSave();
+}
+
+function closeDialogue() {
+    state.npc.isDialogActive = false;
+    document.getElementById('dialogue-box').style.display = 'none';
+}
+
+function getSpinCost() {
+    return 60 + Math.floor(state.player.level * (62 / 15));
+}
+
+function confirmZiolezSpin() {
+    const cost = getSpinCost();
+    const elText = document.getElementById('ziolez-text');
+    const elButtons = document.getElementById('ziolez-buttons');
+
+    elText.innerText = `Are you sure? Your current balance is $${state.player.money}. If you spin it will become $${state.player.money - cost}.`;
+
+    elButtons.innerHTML = `
+        <button class="choice-btn" onclick="executeZiolezSpin()">Confirm</button>
+        <button class="choice-btn" onclick="cancelZiolezSpin()">Cancel</button>
+    `;
+}
+
+function cancelZiolezSpin() {
+    resetZiolezDialogue();
+    closeZiolez();
+}
+
+function executeZiolezSpin() {
+    const cost = getSpinCost();
+    
+    if (state.player.money >= cost) {
+        state.player.money -= cost;
+        const reward = CONFIG.spinRewards[Math.floor(Math.random() * CONFIG.spinRewards.length)];
+        spawnFruit(state.ziolez.x + 40, reward);
+        updateStatsUI();
+        document.getElementById('ziolez-text').innerText = `You spun the wheel and won a ${reward.toUpperCase()} fruit! It dropped on the ground.`;
+        document.getElementById('ziolez-buttons').innerHTML = `<button class="choice-btn" onclick="closeZiolez()">Awesome!</button>`;
+    } else {
+        document.getElementById('ziolez-text').innerText = "Sorry, you don't have enough money. Come back later!";
+        document.getElementById('ziolez-buttons').innerHTML = `<button class="choice-btn" onclick="closeZiolez()">Close</button>`;
+    }
+}
+
+function resetZiolezDialogue() {
+    document.getElementById('ziolez-text').innerText = '"Would you like to spin?"';
+    document.getElementById('ziolez-buttons').innerHTML = `
+        <button class="choice-btn" onclick="confirmZiolezSpin()">Yes</button>
+        <button class="choice-btn" onclick="closeZiolez()">No</button>
+    `;
+}
+
+function closeZiolez() {
+    state.ziolez.isDialogActive = false;
+    document.getElementById('ziolez-dialogue').style.display = 'none';
+    setTimeout(resetZiolezDialogue, 200);
+}
+
+function spawnFruit(x, type) {
+    state.fruits.push({ x: x, type: type, size: 20 });
+}
+
+function setActiveSlot(index) {
+    let lastUsedIndex = -1;
+    for (let i = 0; i < 9; i++) {
+        if (state.inventory[i] !== null) lastUsedIndex = i;
+    }
+    let slotsNeeded = Math.min(9, lastUsedIndex + 2);
+    
+    if (index >= slotsNeeded) return;
+
+    state.activeSlot = index;
+    for (let i = 1; i <= 9; i++) {
+        const slot = document.getElementById(`slot-${i}`);
+        if (slot) slot.classList.toggle('active', index === (i - 1));
+    }
+    renderWeaponMenu();
+}
+
+function renderWeaponMenu() {
+    let lastUsedIndex = -1;
+    for (let i = 0; i < 9; i++) {
+        if (state.inventory[i] !== null) lastUsedIndex = i;
+    }
+    
+    let slotsNeeded = Math.min(9, Math.max(1, lastUsedIndex + 2));
+    
+    for (let i = 0; i < 9; i++) {
+        const slot = document.getElementById(`slot-${i+1}`);
+        if (slot) slot.style.display = (i < slotsNeeded) ? 'flex' : 'none';
+    }
+
+    const item = state.inventory[state.activeSlot];
+    const titleEl = document.getElementById('weapon-title');
+    const skillsEl = document.getElementById('weapon-skills');
+    
+    for (let i = 0; i < 9; i++) {
+        let slotName = 'Empty';
+        if (state.inventory[i]) {
+            if (state.inventory[i] === 'katana') slotName = 'Katana';
+            else slotName = state.inventory[i].replace('_fruit', ' Fruit').replace('kilo', 'Kilo').replace('fire', 'Fire');
+        }
+        const nameEl = document.getElementById(`slot-${i+1}-name`);
+        if (nameEl) nameEl.innerText = slotName;
+    }
+
+    if (item === 'katana') {
+        titleEl.innerText = "Basic Katana";
+        skillsEl.innerHTML = `
+            <button class="menu-btn" onclick="triggerSpin()">Spinning Strike <span id="spin-cd" class="cooldown-text"></span><span class="key-hint">[Z]</span></button>
+            <button class="menu-btn" onclick="triggerLunge()">Phantom Lunge <span id="lunge-cd" class="cooldown-text"></span><span class="key-hint">[X]</span></button>
+        `;
+    } else if (item === 'kilo_fruit') {
+        titleEl.innerText = "Kilo Fruit";
+        skillsEl.innerHTML = `<div style="text-align:center; font-size:12px; color:#555;">Click the screen to eat!</div>`;
+    } else if (item === 'kilo') {
+        titleEl.innerText = "Kilo";
+        skillsEl.innerHTML = `
+            <button class="menu-btn" onclick="triggerKiloMove('z')">10,000kg <span id="kilo-z-cd" class="cooldown-text"></span><span class="key-hint">[Z]</span></button>
+            <button class="menu-btn" onclick="triggerKiloMove('x')">20,000kg <span id="kilo-x-cd" class="cooldown-text"></span><span class="key-hint">[X]</span></button>
+            <button class="menu-btn" onclick="triggerKiloMove('c')">50,000kg <span id="kilo-c-cd" class="cooldown-text"></span><span class="key-hint">[C]</span></button>
+            <button class="menu-btn" onclick="triggerKiloMove('v')">100,000kg <span id="kilo-v-cd" class="cooldown-text"></span><span class="key-hint">[V]</span></button>
+            <button class="menu-btn" onclick="triggerKiloMove('f')">Lighten <span id="kilo-f-cd" class="cooldown-text"></span><span class="key-hint">[F]</span></button>
+        `;
+    } else if (item === 'fire_fruit') {
+        titleEl.innerText = "Fire Fruit";
+        skillsEl.innerHTML = `<div style="text-align:center; font-size:12px; color:#555;">Click the screen to eat!</div>`;
+    } else if (item === 'fire') {
+        titleEl.innerText = "Flame";
+        skillsEl.innerHTML = `
+            <button class="menu-btn" onclick="triggerFireMove('z')">Fire Bullets <span id="fire-z-cd" class="cooldown-text"></span><span class="key-hint">[Z]</span></button>
+            <button class="menu-btn" onclick="triggerFireMove('x')">Fire Beam <span id="fire-x-cd" class="cooldown-text"></span><span class="key-hint">[X]</span></button>
+            <button class="menu-btn" onclick="triggerFireMove('c')">Fire Bomb <span id="fire-c-cd" class="cooldown-text"></span><span class="key-hint">[C]</span></button>
+            <button class="menu-btn" onclick="triggerFireMove('v')">Flame Emperor <span id="fire-v-cd" class="cooldown-text"></span><span class="key-hint">[V]</span></button>
+            <button class="menu-btn" onclick="return false;">Fire Flight <span class="cooldown-text">(Hold)</span><span class="key-hint">[F]</span></button>
+        `;
+    } else {
+        titleEl.innerText = "Empty Hands";
+        skillsEl.innerHTML = "";
+    }
+}
+
+function tryEatFruit() {
+    if (state.inventory[state.activeSlot] === 'kilo_fruit') {
+        state.inventory[state.activeSlot] = 'kilo';
+        renderWeaponMenu();
+        createDeathParticles(state.player.x, state.player.y, CONFIG.colors.kiloFruit);
+    } else if (state.inventory[state.activeSlot] === 'fire_fruit') {
+        state.inventory[state.activeSlot] = 'fire';
+        renderWeaponMenu();
+        createDeathParticles(state.player.x, state.player.y, CONFIG.colors.fireFruit);
+    }
+}
+
+function triggerKiloMove(move) {
+    if (state.player.isDead || state.npc.isDialogActive || state.ziolez.isDialogActive || state.inventory[state.activeSlot] !== 'kilo') return;
+    if (state.kiloCooldowns[move] > 0) return;
+    
+    let radius = 0;
+    let damage = 0;
+    let color = CONFIG.colors.kiloShockwave;
+
+    switch(move) {
+        case 'z': radius = 80; damage = 15; state.kiloCooldowns.z = 180; break;
+        case 'x': radius = 120; damage = 25; state.kiloCooldowns.x = 240; state.player.vy = -12; break; 
+        case 'c': radius = 180; damage = 40; state.kiloCooldowns.c = 360; break;
+        case 'v': radius = 300; damage = 65; state.kiloCooldowns.v = 600; break;
+        case 'f': state.player.vy = -28; state.kiloCooldowns.f = 300; return; 
+    }
+
+    state.kiloEffects.push({ x: state.player.x + state.player.size/2, y: getGroundYAt(state.player.x), maxRadius: radius, radius: 0, alpha: 1, color: color });
+    
+    state.pirates.forEach(pirate => {
+        if (pirate.isDead) return;
+        const dist = Math.abs((state.player.x + state.player.size/2) - (pirate.x + pirate.size/2));
+        if (dist <= radius) applyPirateDamage(pirate, damage);
+    });
+}
+
+function triggerFireMove(move) {
+    if (state.player.isDead || state.npc.isDialogActive || state.ziolez.isDialogActive || state.inventory[state.activeSlot] !== 'fire') return;
+    if (state.fireCooldowns[move] > 0) return;
+    
+    const pX = state.player.x + state.player.size/2;
+    const pY = state.player.y + state.player.size/2;
+
+    switch(move) {
+        case 'z': 
+            state.fireCooldowns.z = 120;
+            for(let i = 0; i < 3; i++) {
+                state.fireProjectiles.push({
+                    x: pX, y: pY - 10 + (i*10),
+                    vx: state.player.facing * 15,
+                    vy: 0,
+                    radius: 8, life: 60, damage: 15, isBeam: false
+                });
+            }
+            break;
+        case 'x': 
+            state.fireCooldowns.x = 240;
+            state.fireProjectiles.push({
+                x: pX, y: pY,
+                vx: state.player.facing * 20,
+                vy: 0,
+                radius: 20, life: 40, damage: 25, isBeam: true
+            });
+            break;
+        case 'c': 
+            state.fireCooldowns.c = 360;
+            const bombX = pX + (state.player.facing * 100);
+            state.fireEffects.push({ x: bombX, y: getGroundYAt(bombX), maxRadius: 150, radius: 0, alpha: 1, damage: 45, color: '#ff6600', active: true });
+            break;
+        case 'v': 
+            state.fireCooldowns.v = 600;
+            state.fireEffects.push({ x: pX, y: getGroundYAt(pX), maxRadius: 350, radius: 0, alpha: 1, damage: 70, color: '#ff3300', active: true });
+            break;
+    }
+}
+
+function triggerSpin() {
+    if (state.player.isDead || state.npc.isDialogActive || state.ziolez.isDialogActive || state.inventory[state.activeSlot] !== 'katana') return;
+    if (!state.player.isSpinning && !state.player.isLunging && state.player.spinCooldownTimer <= 0) {
+        state.player.isSpinning = true;
+        state.player.spinFrame = 0;
+        state.player.spinCooldownTimer = CONFIG.spinCooldown;
+        for(let i = 0; i < 3; i++) {
+            state.projectiles.push({
+                x: state.player.x + (state.player.size/2),
+                y: state.player.y + (state.player.size/2),
+                vx: (state.player.facing * 12) + (i * state.player.facing * 2),
+                life: 45,
+                opacity: 1
+            });
+        }
+    }
+}
+
+function triggerLunge() {
+    if (state.player.isDead || state.npc.isDialogActive || state.ziolez.isDialogActive || state.inventory[state.activeSlot] !== 'katana') return;
+    if (!state.player.isLunging && !state.player.isSpinning && state.player.lungeCooldownTimer <= 0) {
+        state.player.isLunging = true;
+        state.player.lungeFrame = 0;
+        state.player.lungeCooldownTimer = CONFIG.lungeCooldown;
+    }
+}
+
+function getGroundYAt(x) {
+    return state.viewport.h * CONFIG.groundY;
+}
+
+function update() {
+    state.frameCount++;
+    
+    if (state.frameCount % 14400 === 0) triggerAutoSave();
+
+    // Random Fruit Spawner
+    if (state.frameCount % CONFIG.fruitSpawnInterval === 0 && state.fruits.length < 10) {
+        const randomX = state.player.x + (Math.random() * 2000 - 1000);
+        const types = ['kilo', 'fire'];
+        const randomType = types[Math.floor(Math.random() * types.length)];
+        spawnFruit(randomX, randomType);
+    }
+
+    const distToNpc = Math.abs(state.player.x - state.npc.x);
+    state.npc.isNearPlayer = distToNpc < CONFIG.interactionRange;
+
+    const distToZiolez = Math.abs(state.player.x - state.ziolez.x);
+    state.ziolez.isNearPlayer = distToZiolez < CONFIG.interactionRange;
+
+    if (state.keys['e'] && !state.player.isDead) {
+        if (state.npc.isNearPlayer && !state.npc.isDialogActive) {
+            state.npc.isDialogActive = true;
+            document.getElementById('dialogue-box').style.display = 'flex';
+            state.keys['e'] = false;
+        } else if (state.ziolez.isNearPlayer && !state.ziolez.isDialogActive) {
+            state.ziolez.isDialogActive = true;
+            document.getElementById('ziolez-dialogue').style.display = 'flex';
+            state.keys['e'] = false;
+        }
+    }
+
+    state.deathParticles.forEach((p, index) => {
+        p.x += p.vx; p.y += p.vy; p.life--; p.opacity = p.life / 100;
+        if (p.life <= 0) state.deathParticles.splice(index, 1);
+    });
+
+    if (state.player.isDead) {
+        state.player.respawnTimer--;
+        if (state.player.respawnTimer <= 0) respawnPlayer();
+        updateCamera();
+        return; 
+    }
+
+    if (state.player.invincibleTimer > 0) state.player.invincibleTimer--;
+
+    if (state.player.health < CONFIG.maxHealth) {
+        state.player.health = Math.min(CONFIG.maxHealth, state.player.health + (3 / 60));
+        updateStatsUI();
+    }
+
+    const isFlying = state.keys['f'] && state.inventory[state.activeSlot] === 'fire' && !state.player.isDead && !state.npc.isDialogActive && !state.ziolez.isDialogActive;
+
+    if (state.player.energy < CONFIG.maxEnergy && state.player.isGrounded && !isFlying) {
+        state.player.energy = Math.min(CONFIG.maxEnergy, state.player.energy + CONFIG.energyRegen);
+        updateStatsUI();
+    }
+
+    for (let i = state.fruits.length - 1; i >= 0; i--) {
+        const f = state.fruits[i];
+        const dx = state.player.x - f.x;
+        if (Math.abs(dx) < state.player.size) {
+            const emptyIndex = state.inventory.indexOf(null);
+            if (emptyIndex !== -1) {
+                state.inventory[emptyIndex] = f.type + '_fruit';
+                state.fruits.splice(i, 1);
+                renderWeaponMenu(); 
+            }
+        }
+    }
+
+    for (let key in state.kiloCooldowns) {
+        if (state.kiloCooldowns[key] > 0) state.kiloCooldowns[key]--;
+    }
+    for (let i = state.kiloEffects.length - 1; i >= 0; i--) {
+        const eff = state.kiloEffects[i];
+        eff.radius += (eff.maxRadius - eff.radius) * 0.2;
+        eff.alpha -= 0.05;
+        if (eff.alpha <= 0) state.kiloEffects.splice(i, 1);
+    }
+
+    for (let key in state.fireCooldowns) {
+        if (state.fireCooldowns[key] > 0) state.fireCooldowns[key]--;
+    }
+    for (let i = state.fireEffects.length - 1; i >= 0; i--) {
+        const eff = state.fireEffects[i];
+        eff.radius += (eff.maxRadius - eff.radius) * 0.2;
+        eff.alpha -= 0.03;
+        if (eff.active && eff.radius > eff.maxRadius * 0.5) {
+            eff.active = false;
+            state.pirates.forEach(pirate => {
+                if (pirate.isDead) return;
+                if (Math.abs((pirate.x + pirate.size/2) - eff.x) < eff.maxRadius) {
+                    applyPirateDamage(pirate, eff.damage);
+                }
+            });
+        }
+        if (eff.alpha <= 0) state.fireEffects.splice(i, 1);
+    }
+    for (let i = state.fireProjectiles.length - 1; i >= 0; i--) {
+        const proj = state.fireProjectiles[i];
+        proj.x += proj.vx;
+        proj.life--;
+        
+        let hit = false;
+        state.pirates.forEach(pirate => {
+            if (!pirate.isDead && proj.life > 0 && Math.abs((pirate.x + pirate.size/2) - proj.x) < pirate.size + proj.radius) {
+                applyPirateDamage(pirate, proj.damage);
+                if (!proj.isBeam) hit = true; 
+            }
+        });
+        if (hit && !proj.isBeam) proj.life = 0;
+
+        if (proj.life <= 0) state.fireProjectiles.splice(i, 1);
+    }
+
+    if (isFlying && state.player.energy > 0) {
+        state.player.energy = Math.max(0, state.player.energy - 0.4);
+        updateStatsUI();
+        
+        const targetX = state.mouse.x + state.camera.x;
+        const targetY = state.mouse.y + state.camera.y;
+        const pCenterX = state.player.x + state.player.size / 2;
+        const pCenterY = state.player.y + state.player.size / 2;
+        
+        const angle = Math.atan2(targetY - pCenterY, targetX - pCenterX);
+        const flySpeed = 11;
+        
+        state.player.x += Math.cos(angle) * flySpeed;
+        state.player.y += Math.sin(angle) * flySpeed;
+        state.player.vy = 0;
+        state.player.isGrounded = false;
+        state.player.facing = Math.cos(angle) > 0 ? 1 : -1;
+        
+        if (state.frameCount % 2 === 0) {
+            createDeathParticles(state.player.x, state.player.y + state.player.size, CONFIG.colors.fireFruit);
+        }
+    } else {
+        state.player.vy += CONFIG.gravity;
+        state.player.y += state.player.vy;
+    }
+
+    const targetGroundY = getGroundYAt(state.player.x) - state.player.size;
+    if (state.player.y >= targetGroundY) {
+        state.player.y = targetGroundY;
+        state.player.vy = 0;
+        state.player.isGrounded = true;
+    } else if (!isFlying) {
+        state.player.isGrounded = false;
+    }
+
+    // Jump Input (Space or Up Arrow)
+    const isJumpPressed = state.keys[' '] || state.keys['arrowup'];
+    if (isJumpPressed && !state.player.jumpInitiated) {
+        if (state.player.energy >= CONFIG.jumpCost && !isFlying) {
+            state.player.vy = -CONFIG.jumpForce;
+            state.player.energy -= CONFIG.jumpCost;
+            state.player.isGrounded = false;
+            updateStatsUI();
+            if (state.player.y < targetGroundY - 10) {
+                createDeathParticles(state.player.x, state.player.y + state.player.size, 'rgba(255,255,255,0.5)');
+            }
+        }
+        state.player.jumpInitiated = true;
+    }
+    if (!isJumpPressed) {
+        state.player.jumpInitiated = false;
+    }
+
+    if (!state.player.isSpinning && !state.player.isLunging && !state.npc.isDialogActive && !state.ziolez.isDialogActive && !isFlying) {
+        if (state.keys['arrowleft'] || state.keys['a']) {
+            state.player.x -= CONFIG.playerSpeed;
+            state.player.facing = -1;
+        }
+        if (state.keys['arrowright'] || state.keys['d']) {
+            state.player.x += CONFIG.playerSpeed;
+            state.player.facing = 1;
+        }
+    }
+
+    state.pirates.forEach((pirate) => {
+        if (pirate.isDead) {
+            pirate.respawnTimer--;
+            if (pirate.respawnTimer <= 0) {
+                pirate.isDead = false;
+                pirate.health = 15;
+                pirate.x = pirate.baseX;
+                pirate.isChasing = false;
+                createDeathParticles(pirate.x, getGroundYAt(pirate.x) - 20, '#ffffff'); 
+            }
+            return;
+        }
+
+        if (pirate.stunTimer > 0) {
+            pirate.stunTimer--;
+            pirate.isAttacking = false; 
+            return;
+        }
+
+        const dx = state.player.x - pirate.x;
+        const dist = Math.abs(dx);
+        
+        const hitByAttack = state.player.isAttacking && state.player.attackFrame === 8 && dist < 70 && Math.sign(dx) === -state.player.facing;
+        const hitBySpin = state.player.isSpinning && dist < 75;
+        const hitByLunge = state.player.isLunging && dist < 60;
+
+        if (hitByAttack || hitBySpin || hitByLunge) {
+            applyPirateDamage(pirate, 5);
+        }
+
+        state.projectiles.forEach(proj => {
+            if (Math.abs(proj.x - pirate.x) < 30) {
+                pirate.health -= 2;
+                pirate.stunTimer = 5; 
+                proj.life = 0;
+            }
+        });
+
+        if (pirate.attackCooldown > 0) pirate.attackCooldown--;
+
+        if (dist < CONFIG.pirateDetectionRange && !state.player.isDead) pirate.isChasing = true;
+        else if (dist > CONFIG.pirateDetectionRange * 1.5 || state.player.isDead) pirate.isChasing = false;
+
+        if (pirate.isChasing && dist > CONFIG.pirateAttackRange) {
+            pirate.facing = dx > 0 ? 1 : -1;
+            pirate.x += pirate.facing * CONFIG.pirateSpeed;
+        }
+
+        if (pirate.isChasing && dist <= CONFIG.pirateAttackRange + 10 && !pirate.isAttacking && pirate.attackCooldown <= 0) {
+            pirate.isAttacking = true;
+            pirate.attackFrame = 0;
+            pirate.hasDealtDamage = false;
+        }
+
+        if (pirate.isAttacking) {
+            pirate.attackFrame++;
+            if (pirate.attackFrame >= 8 && pirate.attackFrame <= 12 && !pirate.hasDealtDamage) {
+                if (dist <= CONFIG.pirateAttackRange + 20 && state.player.invincibleTimer <= 0) {
+                    state.player.health = Math.max(0, state.player.health - CONFIG.damagePerHit);
+                    state.player.invincibleTimer = 40;
+                    pirate.hasDealtDamage = true;
+                    if (state.player.health <= 0) {
+                        state.player.isDead = true;
+                        state.player.respawnTimer = CONFIG.respawnDelay;
+                        createDeathParticles(state.player.x, state.player.y);
+                    }
+                    updateStatsUI();
+                }
+            }
+            if (pirate.attackFrame >= 20) {
+                pirate.isAttacking = false;
+                pirate.attackCooldown = 90; 
+            }
+        }
+    });
+
+    if (state.inventory[state.activeSlot] === 'katana') {
+        if (state.keys['k'] && !state.player.isAttacking && !state.player.isSpinning && !state.player.isLunging && !state.npc.isDialogActive && !state.ziolez.isDialogActive) {
+            state.player.isAttacking = true; state.player.attackFrame = 0;
+        }
+        if (state.keys['z']) triggerSpin();
+        if (state.keys['x']) triggerLunge();
+    } else if (state.inventory[state.activeSlot] === 'kilo') {
+        if (state.keys['z']) triggerKiloMove('z');
+        if (state.keys['x']) triggerKiloMove('x');
+        if (state.keys['c']) triggerKiloMove('c');
+        if (state.keys['v']) triggerKiloMove('v');
+        if (state.keys['f']) triggerKiloMove('f');
+    } else if (state.inventory[state.activeSlot] === 'fire') {
+        if (state.keys['z']) triggerFireMove('z');
+        if (state.keys['x']) triggerFireMove('x');
+        if (state.keys['c']) triggerFireMove('c');
+        if (state.keys['v']) triggerFireMove('v');
+    }
+
+    if (state.keys['1']) setActiveSlot(0);
+    if (state.keys['2']) setActiveSlot(1);
+    if (state.keys['3']) setActiveSlot(2);
+    if (state.keys['4']) setActiveSlot(3);
+    if (state.keys['5']) setActiveSlot(4);
+    if (state.keys['6']) setActiveSlot(5);
+    if (state.keys['7']) setActiveSlot(6);
+    if (state.keys['8']) setActiveSlot(7);
+    if (state.keys['9']) setActiveSlot(8);
+
+    if (state.player.spinCooldownTimer > 0) state.player.spinCooldownTimer--;
+    if (state.player.lungeCooldownTimer > 0) state.player.lungeCooldownTimer--;
+
+    if (state.player.isAttacking) {
+        state.player.attackFrame++;
+        state.player.x += state.player.facing * 3;
+        if (state.player.attackFrame >= CONFIG.attackDuration) state.player.isAttacking = false;
+    }
+    if (state.player.isSpinning) {
+        state.player.spinFrame++;
+        state.player.x += state.player.facing * CONFIG.dashForce * (1 - state.player.spinFrame / CONFIG.spinDuration);
+        if (state.player.spinFrame >= CONFIG.spinDuration) state.player.isSpinning = false;
+    }
+    if (state.player.isLunging) {
+        state.player.lungeFrame++;
+        state.player.x += state.player.facing * CONFIG.lungeForce;
+        if (state.player.lungeFrame >= CONFIG.lungeDuration) state.player.isLunging = false;
+    }
+
+    state.projectiles.forEach((p, idx) => {
+        p.x += p.vx; p.life--; p.opacity -= 0.02;
+        if (p.life <= 0) state.projectiles.splice(idx, 1);
+    });
+
+    updateCamera();
+}
+
+function updateCamera() {
+    const targetCamX = state.player.x - (state.viewport.w / 2) + (state.player.size / 2);
+    const targetCamY = state.player.y - (state.viewport.h * 0.5) + (state.player.size / 2);
+    state.camera.x += (targetCamX - state.camera.x) * 0.15;
+    state.camera.y += (targetCamY - state.camera.y) * 0.15;
+}
+
+function drawKatana(pX, pY, facing, actionState) {
+    const handX = pX + (state.player.size / 2) + (facing * 8);
+    const handY = pY + 28;
+    ctx.save();
+    ctx.translate(handX, handY);
+    
+    let angle = facing === 1 ? Math.PI/2 : -Math.PI/2;
+    if (actionState.spinning) {
+        angle += (actionState.frame / CONFIG.spinDuration * Math.PI * 6 * facing);
+    } else if (actionState.attacking) {
+        angle += (facing * ((actionState.frame / CONFIG.attackDuration) * Math.PI * 0.8 - Math.PI * 0.4));
+    } else if (actionState.lunging) {
+        angle = facing === 1 ? Math.PI * 0.9 : -Math.PI * 0.1;
+    }
+    
+    ctx.rotate(angle);
+    ctx.fillStyle = CONFIG.colors.tsuka; ctx.fillRect(-2, 0, 4, 15); 
+    ctx.fillStyle = CONFIG.colors.tsuba; ctx.beginPath(); ctx.ellipse(0, 0, 9, 3, 0, 0, Math.PI * 2); ctx.fill(); 
+    ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.strokeStyle = CONFIG.colors.bladeSteel;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -42); ctx.stroke(); 
+    ctx.strokeStyle = CONFIG.colors.bladeShadow; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(facing === 1 ? 1.5 : -1.5, 0); ctx.lineTo(facing === 1 ? 1.5 : -1.5, -40); ctx.stroke(); 
+    ctx.restore();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, state.viewport.w, state.viewport.h);
+    ctx.fillStyle = CONFIG.colors.sky; ctx.fillRect(0, 0, state.viewport.w, state.viewport.h);
+
+    const groundLevelWorld = state.viewport.h * CONFIG.groundY;
+    const groundLevelScreen = groundLevelWorld - state.camera.y;
+
+    ctx.fillStyle = CONFIG.colors.backdropGround; 
+    ctx.fillRect(0, groundLevelScreen - 10, state.viewport.w, 20);
+    
+    ctx.fillStyle = CONFIG.colors.ground; 
+    ctx.fillRect(0, groundLevelScreen, state.viewport.w, state.viewport.h + Math.abs(state.camera.y) + 2000);
+
+    const zoneScreenX = CONFIG.pirateZoneX - state.camera.x;
+    ctx.fillStyle = CONFIG.colors.pirateZone; 
+    ctx.fillRect(zoneScreenX, groundLevelScreen, CONFIG.pirateZoneWidth, state.viewport.h + 2000);
+
+    const nX = state.npc.x - state.camera.x;
+    const nY = groundLevelWorld - state.npc.size - state.camera.y;
+    ctx.fillStyle = CONFIG.colors.npc; ctx.fillRect(nX, nY, state.npc.size, state.npc.size);
+    ctx.strokeStyle = "black"; ctx.lineWidth = 2; ctx.strokeRect(nX, nY, state.npc.size, state.npc.size);
+    
+    const bounce = Math.sin(state.frameCount * 0.1) * 8;
+    ctx.fillStyle = CONFIG.colors.questMarker; ctx.font = "bold 28px Arial"; ctx.textAlign = "center";
+    ctx.fillText("?", nX + state.npc.size/2, nY - 20 + bounce);
+    
+    if (state.npc.isNearPlayer && !state.npc.isDialogActive) {
+        ctx.fillStyle = "black"; ctx.font = "bold 14px Arial";
+        ctx.fillText("[E] TALK", nX + state.npc.size/2, nY - 45 + bounce);
+    }
+
+    const zX = state.ziolez.x - state.camera.x;
+    const zY = groundLevelWorld - state.ziolez.size - state.camera.y;
+    ctx.fillStyle = "#ff0066"; 
+    ctx.fillRect(zX, zY, state.ziolez.size, state.ziolez.size);
+    ctx.strokeStyle = "black"; ctx.lineWidth = 2; ctx.strokeRect(zX, zY, state.ziolez.size, state.ziolez.size);
+    
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+    ctx.fillText("Ziolez", zX + state.ziolez.size/2, zY + 25);
+    
+    ctx.fillStyle = CONFIG.colors.questMarker; ctx.font = "bold 28px Arial"; ctx.textAlign = "center";
+    ctx.fillText("?", zX + state.ziolez.size/2, zY - 20 + bounce);
+    
+    if (state.ziolez.isNearPlayer && !state.ziolez.isDialogActive) {
+        ctx.fillStyle = "black"; ctx.font = "bold 14px Arial";
+        ctx.fillText("[E] TALK", zX + state.ziolez.size/2, zY - 45 + bounce);
+    }
+
+    state.pirates.forEach(pirate => {
+        if (pirate.isDead) return;
+        const pX = pirate.x - state.camera.x;
+        const pY = groundLevelWorld - pirate.size - state.camera.y;
+        
+        if (pirate.stunTimer > 0 && Math.floor(state.frameCount / 4) % 2 === 0) ctx.fillStyle = "#ffff00";
+        else ctx.fillStyle = CONFIG.colors.pirate;
+        
+        ctx.fillRect(pX, pY, pirate.size, pirate.size);
+        ctx.strokeStyle = "black"; ctx.lineWidth = 2; ctx.strokeRect(pX, pY, pirate.size, pirate.size);
+        
+        const punch = pirate.isAttacking ? Math.sin((pirate.attackFrame / 20) * Math.PI) * 20 : 0;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(pX - 5 + (pirate.facing * punch), pY + 15, 10, 10);
+        ctx.fillRect(pX + pirate.size - 5 + (pirate.facing * punch), pY + 15, 10, 10);
+        
+        const phW = 30; const phH = 4;
+        ctx.fillStyle = "#333"; ctx.fillRect(pX + 5, pY - 10, phW, phH);
+        ctx.fillStyle = "#f00"; ctx.fillRect(pX + 5, pY - 10, (pirate.health/15)*phW, phH);
+    });
+
+    state.deathParticles.forEach(p => {
+        ctx.globalAlpha = p.opacity; ctx.fillStyle = p.color || CONFIG.colors.deathParticle;
+        ctx.beginPath(); ctx.arc(p.x - state.camera.x, p.y - state.camera.y, p.size, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    state.kiloEffects.forEach(eff => {
+        ctx.globalAlpha = Math.max(0, eff.alpha);
+        ctx.fillStyle = eff.color;
+        ctx.beginPath();
+        ctx.ellipse(eff.x - state.camera.x, eff.y - state.camera.y, eff.radius, eff.radius * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    state.fireEffects.forEach(eff => {
+        ctx.globalAlpha = Math.max(0, eff.alpha);
+        ctx.fillStyle = eff.color;
+        ctx.beginPath();
+        ctx.arc(eff.x - state.camera.x, eff.y - (eff.radius * 0.3) - state.camera.y, eff.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffcc00';
+        ctx.beginPath();
+        ctx.arc(eff.x - state.camera.x, eff.y - (eff.radius * 0.3) - state.camera.y, eff.radius * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    state.fireProjectiles.forEach(proj => {
+        ctx.fillStyle = CONFIG.colors.fireFruit;
+        ctx.beginPath();
+        ctx.arc(proj.x - state.camera.x, proj.y - state.camera.y, proj.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffcc00';
+        ctx.beginPath();
+        ctx.arc(proj.x - state.camera.x - (Math.sign(proj.vx) * proj.radius), proj.y - state.camera.y, proj.radius * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    state.fruits.forEach(f => {
+        const fX = f.x - state.camera.x;
+        const fY = groundLevelWorld - f.size - state.camera.y;
+        
+        if (f.type === 'kilo') ctx.fillStyle = CONFIG.colors.kiloFruit;
+        else if (f.type === 'fire') ctx.fillStyle = CONFIG.colors.fireFruit;
+        else ctx.fillStyle = '#fff';
+        
+        ctx.beginPath();
+        ctx.arc(fX + f.size/2, fY + f.size/2, f.size/2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#2d6a4f'; 
+        ctx.fillRect(fX + f.size/2 - 2, fY - 5, 4, 10);
+        
+        if (Math.abs(state.player.x - f.x) < 100) {
+            ctx.fillStyle = "black"; ctx.font = "bold 10px Arial"; ctx.textAlign = "center";
+            ctx.fillText(f.type.toUpperCase(), fX + f.size/2, fY - 10);
+        }
+    });
+
+    state.projectiles.forEach(p => {
+        const sx = p.x - state.camera.x;
+        const sy = p.y - state.camera.y;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${p.opacity})`;
+        ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(sx-12, sy); ctx.lineTo(sx+12, sy); ctx.stroke();
+    });
+
+    if (!state.player.isDead) {
+        const pX = state.player.x - state.camera.x;
+        const pY = state.player.y - state.camera.y;
+        const isVisible = !(state.player.invincibleTimer > 0 && Math.floor(state.frameCount / 4) % 2 === 0);
+        
+        if (isVisible) {
+            if (state.player.isLunging && state.inventory[state.activeSlot] === 'katana') {
+                ctx.fillStyle = CONFIG.colors.lungeTrail;
+                for (let i = 1; i < 5; i++) ctx.fillRect(pX - (state.player.facing * i * 18), pY, state.player.size, state.player.size);
+            }
+            ctx.fillStyle = CONFIG.colors.player; ctx.fillRect(pX, pY, state.player.size, state.player.size);
+            ctx.strokeStyle = "black"; ctx.lineWidth = 2; ctx.strokeRect(pX, pY, state.player.size, state.player.size);
+            
+            if (state.inventory[state.activeSlot] === 'katana') {
+                drawKatana(pX, pY, state.player.facing, { 
+                    spinning: state.player.isSpinning, 
+                    frame: state.player.spinFrame, 
+                    attacking: state.player.isAttacking, 
+                    attackFrame: state.player.attackFrame,
+                    lunging: state.player.isLunging 
+                });
+            } else if (state.inventory[state.activeSlot] === 'kilo_fruit') {
+                ctx.fillStyle = CONFIG.colors.kiloFruit;
+                ctx.beginPath();
+                ctx.arc(pX + (state.player.facing === 1 ? state.player.size + 5 : -5), pY + 20, 8, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (state.inventory[state.activeSlot] === 'fire_fruit') {
+                ctx.fillStyle = CONFIG.colors.fireFruit;
+                ctx.beginPath();
+                ctx.arc(pX + (state.player.facing === 1 ? state.player.size + 5 : -5), pY + 20, 8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    }
+
+    if (state.inventory[state.activeSlot] === 'katana') {
+        const spinCD = document.getElementById('spin-cd');
+        if (spinCD) spinCD.innerText = state.player.spinCooldownTimer > 0 ? (state.player.spinCooldownTimer/60).toFixed(1) + "s" : "";
+        const lungeCD = document.getElementById('lunge-cd');
+        if (lungeCD) lungeCD.innerText = state.player.lungeCooldownTimer > 0 ? (state.player.lungeCooldownTimer/60).toFixed(1) + "s" : "";
+    } else if (state.inventory[state.activeSlot] === 'kilo') {
+        ['z', 'x', 'c', 'v', 'f'].forEach(key => {
+            const el = document.getElementById(`kilo-${key}-cd`);
+            if (el) el.innerText = state.kiloCooldowns[key] > 0 ? (state.kiloCooldowns[key]/60).toFixed(1) + "s" : "";
+        });
+    } else if (state.inventory[state.activeSlot] === 'fire') {
+        ['z', 'x', 'c', 'v'].forEach(key => {
+            const el = document.getElementById(`fire-${key}-cd`);
+            if (el) el.innerText = state.fireCooldowns[key] > 0 ? (state.fireCooldowns[key]/60).toFixed(1) + "s" : "";
+        });
+    }
+
+    requestAnimationFrame(() => { update(); draw(); });
+}
+
+window.addEventListener('keydown', (e) => {
+    state.keys[e.key.toLowerCase()] = true;
+});
+window.addEventListener('keyup', (e) => {
+    state.keys[e.key.toLowerCase()] = false;
+});
+window.addEventListener('mousedown', tryEatFruit);
+window.addEventListener('mousemove', (e) => {
+    state.mouse.x = e.clientX;
+    state.mouse.y = e.clientY;
+});
+window.addEventListener('resize', resize);
+window.onload = () => { resize(); spawnPirates(); spawnFruit(50, 'kilo'); spawnFruit(90, 'fire'); renderWeaponMenu(); draw(); };
+</script>
+</body>
+</html>
